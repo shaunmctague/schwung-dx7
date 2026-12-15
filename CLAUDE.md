@@ -38,7 +38,7 @@ Standard Schwung plugin_api_v2 (multi-instance):
 Parameters organized into Shadow UI hierarchy categories:
 
 **Global**
-- `output_level` (0-100) - Output volume
+- `output_level` (0-100, default 50) - Output volume. Output stage in `v2_render_block`: `>> 3`, x level/100 in int64, `>> 9`, `dx7_soft_clip` (identity below -1 dBFS). One level-99 carrier peaks at -18 dBFS at 50, -12 dBFS at 100
 - `octave_transpose` (-3 to +3) - Octave shift
 - `algorithm` (1-32) - FM algorithm
 - `feedback` (0-7) - Op6 feedback

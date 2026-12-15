@@ -87,7 +87,7 @@ If no `banks/` folder exists or is empty, Dexed falls back to loading `patches.s
 In Shadow UI, parameters are organized into navigable categories:
 
 ### Global
-- `output_level` (0-100) - Output volume
+- `output_level` (0-100, default 50) - Output volume. At 50 a single full-level carrier peaks at about -18 dBFS; 100 is 6 dB louder. Peaks above -1 dBFS are soft-clipped
 - `octave_transpose` (-3 to +3) - Octave shift
 - `algorithm` (1-32) - FM algorithm (read-only, displays current patch algorithm)
 - `feedback` (0-7) - Operator 6 feedback amount
@@ -123,8 +123,9 @@ Classic banks include:
 - The default "Init" patch is very quiet - try changing presets
 
 **Clipping with chords:**
-- Dexed can be loud with multiple voices
-- Use in Signal Chain with lower mix settings
+- Dexed can be loud with multiple voices, and many-carrier patches (organs) are the hottest
+- The output soft-clips above -1 dBFS, so overs distort rather than click. Turn Output down
+- Sets saved before the output level was raised by 6 dB play 6 dB louder at the same Output value
 
 **Wrong pitch:**
 - Ensure you're using standard DX7-compatible .syx files (not TX81Z or other FM synths)

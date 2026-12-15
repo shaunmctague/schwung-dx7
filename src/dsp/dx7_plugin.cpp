@@ -2301,6 +2301,26 @@ static int v2_get_error(void *instance, char *buf, int buf_len) {
     return len;
 }
 
+/* Output stage: scaled mix -> int16.
+ *
+ * Same curve as the host's mix_soft_clip.h (and the knee the sfz module
+ * uses): the IDENTITY up to -1 dBFS, then a tanh shoulder that approaches
+ * full scale without reaching it. Value and slope are continuous at the knee.
+ * Stateless, no allocation; tanhf is paid only by samples above the knee.
+ * Copied rather than included because this module builds standalone. */
+#define DX7_SOFT_CLIP_KNEE 29204   /* -1 dBFS */
+
+static inline int16_t dx7_soft_clip(int32_t v) {
+    if (v <= DX7_SOFT_CLIP_KNEE && v >= -DX7_SOFT_CLIP_KNEE) return (int16_t)v;
+    const float knee = (float)DX7_SOFT_CLIP_KNEE;
+    const float room = 32767.0f - knee;
+    const float a = (float)(v < 0 ? -(int64_t)v : (int64_t)v);
+    float y = knee + room * tanhf((a - knee) / room);
+    int32_t q = (int32_t)lroundf(y);
+    if (q > 32767) q = 32767;          /* tanh rounds to 1.0f far out */
+    return (int16_t)(v < 0 ? -q : q);
+}
+
 /* v2: Render block */
 static void v2_render_block(void *instance, int16_t *out, int frames) {
     dx7_instance_t *inst = (dx7_instance_t*)instance;
@@ -2342,18 +2362,17 @@ static void v2_render_block(void *instance, int16_t *out, int frames) {
         }
 
         /* Convert to stereo int16 output */
+        /* Gain: `>> 3` is the fixed polyphony headroom (was `>> 4` up to
+         * v0.5.15, i.e. 6 dB quieter), then Output 0-100. One carrier at
+         * level 99 peaks at 2^25 in the msfa mix, so a single note peaks at
+         * 8192 (-12 dBFS) at Output 100 and 4096 (-18 dBFS) at the default 50.
+         * The multiply is 64-bit: in 32 bits it wrapped on hot mixes before
+         * the limiter saw them. |render_buffer >> 12| <= 2^19, so the scaled
+         * value fits int32 for the soft clip. */
+        const int64_t level = inst->output_level;
         for (int i = 0; i < block_size; i++) {
-            int32_t val = inst->render_buffer[i] >> 4;
-            val = (val * inst->output_level) / 100;
-
-            int16_t sample;
-            if (val < -(1 << 24)) {
-                sample = -32768;
-            } else if (val >= (1 << 24)) {
-                sample = 32767;
-            } else {
-                sample = (int16_t)(val >> 9);
-            }
+            int64_t val = ((int64_t)(inst->render_buffer[i] >> 3) * level) / 100;
+            int16_t sample = dx7_soft_clip((int32_t)(val >> 9));
 
             out[out_pos * 2] = sample;
             out[out_pos * 2 + 1] = sample;
